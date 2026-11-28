@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MycoSonic — sonificación de sustrato micelial</title>
+  <meta name="description" content="Interfaz de sonificación en navegador: ESP32 + Web Serial + Web Audio.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d1310'/%3E%3Cpath d='M4 18c3 0 3-8 6-8s3 12 6 12 3-14 6-14 3 10 6 10' fill='none' stroke='%236ee7a0' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M4 18c3 0 3-8 6-8s3 12 6 12 3-14 6-14 3 10 6 10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>MycoSonic</h1>
+        <p>sonificación de sustrato micelial</p>
+      </div>
+    </div>
+
+    <div class="estado" id="estado" data-tono="gris" role="status" aria-live="polite">
+      <span class="punto" aria-hidden="true"></span>
+      <span id="estadoTexto">Desconectado</span>
+    </div>
+
+    <nav class="acciones">
+      <button id="btnConectar" class="primario">Conectar</button>
+      <button id="btnSim">Simulación</button>
+      <button id="btnMano" hidden title="Agrega una perturbación a la señal simulada">Simular mano</button>
+      <button id="btnSilencio" title="Atajo: M">Silenciar</button>
+      <button id="btnPanel" title="Atajo: H">Ocultar controles</button>
+      <button id="btnPantalla" title="Atajo: F" aria-label="Pantalla completa">⛶</button>
+    </nav>
+  </header>
+
+  <div id="aviso" class="aviso" hidden></div>
+
+  <section class="lecturas" aria-label="Lecturas en vivo">
+    <div class="lectura"><span class="etiqueta">Crudo</span><span class="valor" id="vCrudo">—</span><span class="unidad">ADC</span></div>
+    <div class="lectura"><span class="etiqueta">Línea base</span><span class="valor" id="vBase">—</span><span class="unidad">ADC</span></div>
+    <div class="lectura"><span class="etiqueta">Delta</span><span class="valor" id="vDelta">—</span><span class="unidad">ADC</span></div>
+    <div class="lectura destacada"><span class="etiqueta">Nota</span><span class="valor" id="vNota">—</span><span class="unidad" id="vNotaDetalle">&nbsp;</span></div>
+    <div class="lectura"><span class="etiqueta">Muestras / s</span><span class="valor" id="vSps">0</span><span class="unidad" id="vSpsDetalle">esperado 20</span></div>
+  </section>
+
+  <main class="escenario">
+    <div class="lienzo">
+      <div class="area-grafico">
+        <canvas id="grafico" aria-label="Gráfico en vivo de la señal y las bandas de nota"></canvas>
+      </div>
+      <ul class="leyenda" aria-hidden="true">
+        <li><i class="l-suave"></i>señal suavizada</li>
+        <li><i class="l-crudo"></i>dato crudo</li>
+        <li><i class="l-base"></i>línea base</li>
+        <li><i class="l-cambio"></i>cambio de nota</li>
+        <li><i class="l-banda"></i>banda = una nota</li>
+      </ul>
+    </div>
+
+    <aside id="panel" class="panel" aria-label="Controles">
+      <div class="control">
+        <label for="sSens">Sensibilidad <output id="oSens">25</output></label>
+        <input id="sSens" type="range" min="2" max="200" step="1" value="25">
+        <small>Unidades ADC por salto de nota. Más alto → menos cambios.</small>
+      </div>
+
+      <div class="control">
+        <label for="sN">Suavizado (N) <output id="oN">32</output></label>
+        <input id="sN" type="range" min="4" max="128" step="1" value="32">
+        <small>Muestras promediadas. Más alto → más estable y más lento.</small>
+      </div>
+
+      <div class="control">
+        <label for="sAlfa">Línea base (alfa) <output id="oAlfa">0.002</output></label>
+        <input id="sAlfa" type="range" min="0" max="1000" step="1" value="417">
+        <small>Escala logarítmica. Más alto → la base persigue a la señal.</small>
+      </div>
+
+      <div class="control">
+        <label for="selEscala">Escala</label>
+        <select id="selEscala">
+          <option value="pentatonica" selected>Pentatónica</option>
+          <option value="menor">Menor</option>
+          <option value="cromatica">Cromática</option>
+        </select>
+        <small>Mismo dato, distinta elección estética.</small>
+      </div>
+
+      <div class="control">
+        <label for="sVol">Volumen <output id="oVol">35 %</output></label>
+        <input id="sVol" type="range" min="0" max="1" step="0.01" value="0.35">
+      </div>
+
+      <div class="control">
+        <label for="sZoom">Zoom vertical <output id="oZoom">±138</output></label>
+        <input id="sZoom" type="range" min="0" max="1000" step="1" value="460">
+        <div class="fila">
+          <button id="btnAjustar" class="chico" title="Atajo: A">Ajustar a las 11 bandas</button>
+        </div>
+        <small>Media altura del gráfico en unidades ADC.</small>
+      </div>
+
+      <div class="control">
+        <button id="btnCsv" class="ancho">Exportar CSV</button>
+        <small id="csvInfo">0 muestras registradas en esta sesión.</small>
+      </div>
+
+      <div class="atajos">
+        <span><kbd>M</kbd> silenciar</span>
+        <span><kbd>H</kbd> controles</span>
+        <span><kbd>F</kbd> pantalla completa</span>
+        <span><kbd>A</kbd> ajustar zoom</span>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
