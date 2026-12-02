@@ -29,6 +29,10 @@
       <button id="btnConectar" class="primario">Conectar</button>
       <button id="btnSim">Simulación</button>
       <button id="btnMano" hidden title="Agrega una perturbación a la señal simulada">Simular mano</button>
+      <button id="btnGrabar" class="grabar" title="Atajo: G. Bloquea sensibilidad, suavizado, alfa y escala mientras graba">
+        <span class="rec-punto" aria-hidden="true"></span><span id="txtGrabar">Grabar</span>
+      </button>
+      <button id="btnEvento" title="Atajo: E. Marca este instante con una etiqueta">Evento</button>
       <button id="btnSilencio" title="Atajo: M">Silenciar</button>
       <button id="btnPanel" title="Atajo: H">Ocultar controles</button>
       <button id="btnPantalla" title="Atajo: F" aria-label="Pantalla completa">⛶</button>
@@ -46,6 +50,7 @@
   </section>
 
   <main class="escenario">
+    <div class="graficos">
     <div class="lienzo">
       <div class="area-grafico">
         <canvas id="grafico" aria-label="Gráfico en vivo de la señal y las bandas de nota"></canvas>
@@ -56,10 +61,30 @@
         <li><i class="l-base"></i>línea base</li>
         <li><i class="l-cambio"></i>cambio de nota</li>
         <li><i class="l-banda"></i>banda = una nota</li>
+        <li><i class="l-espiga"></i>espiga</li>
+        <li><i class="l-evento"></i>evento</li>
       </ul>
     </div>
 
+    <section class="registro" aria-label="Registro de la grabación">
+      <div class="registro-cabeza">
+        <h2>Registro <span id="regEstado">sin grabar</span></h2>
+        <div class="metricas">
+          <div class="metrica"><span class="valor" id="mTasa">—</span><span class="etiqueta">espigas/min <small>(10 min)</small></span></div>
+          <div class="metrica"><span class="valor" id="mAmp">—</span><span class="etiqueta">amplitud media <small>(ADC)</small></span></div>
+          <div class="metrica"><span class="valor" id="mInt">—</span><span class="etiqueta">intervalo medio <small>(s)</small></span></div>
+          <div class="metrica"><span class="valor" id="mTotal">0</span><span class="etiqueta">espigas <small>(sesión)</small></span></div>
+        </div>
+      </div>
+      <div class="area-grafico">
+        <canvas id="registro" aria-label="Delta binado a 1 s de toda la grabación, con umbral, espigas y eventos"></canvas>
+      </div>
+    </section>
+    </div>
+
     <aside id="panel" class="panel" aria-label="Controles">
+      <p id="avisoBloqueo" class="bloqueo" hidden>Parámetros bloqueados mientras grabás, para que la traza sea comparable.</p>
+
       <div class="control">
         <label for="sSens">Sensibilidad <output id="oSens">25</output></label>
         <input id="sSens" type="range" min="2" max="200" step="1" value="25">
@@ -102,12 +127,17 @@
         <small>Media altura del gráfico en unidades ADC.</small>
       </div>
 
-      <div class="control">
-        <button id="btnCsv" class="ancho">Exportar CSV</button>
-        <small id="csvInfo">0 muestras registradas en esta sesión.</small>
+      <div class="control exportar">
+        <span class="titulo-control">Exportar grabación</span>
+        <button id="btnPng" class="ancho">Figura PNG (póster)</button>
+        <button id="btnCsv" class="ancho">CSV de muestras</button>
+        <button id="btnCsvEsp" class="ancho">CSV de espigas</button>
+        <small id="csvInfo">Tocá ● Grabar para registrar una sesión.</small>
       </div>
 
       <div class="atajos">
+        <span><kbd>G</kbd> grabar</span>
+        <span><kbd>E</kbd> evento</span>
         <span><kbd>M</kbd> silenciar</span>
         <span><kbd>H</kbd> controles</span>
         <span><kbd>F</kbd> pantalla completa</span>
@@ -115,6 +145,12 @@
       </div>
     </aside>
   </main>
+
+  <div id="dlgEvento" class="dlg-evento" role="dialog" aria-labelledby="dlgEventoTitulo" hidden>
+    <label id="dlgEventoTitulo" for="inEvento">Etiqueta del evento <span id="dlgEventoHora"></span></label>
+    <input id="inEvento" type="text" maxlength="60" autocomplete="off" placeholder="p. ej. mano cerca, riego, luz encendida">
+    <small>Enter guarda · Esc deja la etiqueta por defecto. El instante ya quedó marcado.</small>
+  </div>
 
   <script type="module" src="js/main.js"></script>
 </body>

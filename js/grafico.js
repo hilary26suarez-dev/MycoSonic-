@@ -22,6 +22,8 @@ const C = {
   crudo: 'rgba(170, 180, 190, 0.38)',
   suave: '#4fa8ff',
   punto: '#7cc4ff',
+  espiga: '#ffc155',
+  evento: '#b49cff',
   texto: 'rgba(225, 238, 230, 0.85)',
   textoTenue: 'rgba(200, 220, 208, 0.5)',
 };
@@ -31,6 +33,7 @@ export function crearGrafico(canvas, obtenerParams) {
   const buf = new Array(CAPACIDAD);
   let inicio = 0;
   let cuenta = 0;
+  let marcas = [];           // { tMs, tipo: 'espiga'|'evento', texto, signo }
   let mensaje = '';          // texto superpuesto (vacío = nada)
   let congelado = false;
 
@@ -41,7 +44,13 @@ export function crearGrafico(canvas, obtenerParams) {
     else { buf[inicio] = m; inicio = (inicio + 1) % CAPACIDAD; }
   }
 
-  function limpiar() { inicio = 0; cuenta = 0; }
+  function limpiar() { inicio = 0; cuenta = 0; marcas = []; }
+
+  function agregarMarca(mk) {
+    marcas.push(mk);
+    const limite = mk.tMs - 60000;              // no acumular marcas que ya salieron del gráfico
+    if (marcas[0].tMs < limite) marcas = marcas.filter((x) => x.tMs >= limite);
+  }
 
   function ajustarTamano() {
     const dpr = window.devicePixelRatio || 1;
@@ -162,6 +171,30 @@ export function crearGrafico(canvas, obtenerParams) {
       g.stroke();
       g.setLineDash([]);
 
+      // ── espigas y eventos (ubicados por tiempo: muestras a 20 Hz = 50 ms) ──
+      const tUltimo = actual.tMs;
+      for (const mk of marcas) {
+        const xx = m.l + pw - ((tUltimo - mk.tMs) / 50) * dx;
+        if (xx < m.l || xx > m.l + pw) continue;
+        const esEvento = mk.tipo === 'evento';
+        g.strokeStyle = esEvento ? C.evento : C.espiga;
+        g.lineWidth = 2.5;
+        g.setLineDash(esEvento ? [3, 4] : []);
+        g.beginPath(); g.moveTo(xx, m.t); g.lineTo(xx, m.t + ph); g.stroke();
+        g.setLineDash([]);
+        g.font = '600 14px "Inter", system-ui, sans-serif';
+        const texto = esEvento ? mk.texto : `${mk.signo > 0 ? '▲' : '▼'} espiga ${mk.texto}`;
+        const ancho = g.measureText(texto).width;
+        const tx = xx + 6 + ancho > m.l + pw ? xx - 6 - ancho : xx + 6;
+        const ty = m.t + (esEvento ? 30 : 10);
+        g.fillStyle = 'rgba(13, 19, 16, 0.85)';
+        g.fillRect(tx - 3, ty - 2, ancho + 6, 19);
+        g.fillStyle = esEvento ? C.evento : C.espiga;
+        g.textAlign = 'left';
+        g.textBaseline = 'top';
+        g.fillText(texto, tx, ty);
+      }
+
       g.lineJoin = 'round';
       g.lineCap = 'round';
 
@@ -243,6 +276,7 @@ export function crearGrafico(canvas, obtenerParams) {
 
   return {
     agregar,
+    agregarMarca,
     limpiar,
     cuenta: () => cuenta,
     setMensaje(texto, esCongelado = false) { mensaje = texto; congelado = esCongelado; },

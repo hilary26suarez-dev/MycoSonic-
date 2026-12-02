@@ -164,7 +164,7 @@ button.ancho { width: 100%; }
   padding: 10px 10px 6px;
 }
 .area-grafico { position: relative; flex: 1; min-height: 0; }
-#grafico { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#grafico, #registro { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 .leyenda {
   display: flex; flex-wrap: wrap; gap: 6px 20px;
@@ -218,11 +218,80 @@ kbd {
   color: var(--texto);
 }
 
+/* ── columna de gráficos: en vivo + registro ── */
+.graficos { display: flex; flex-direction: column; gap: 14px; min-height: 0; min-width: 0; }
+.graficos .lienzo { flex: 3; }
+
+.registro {
+  flex: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: var(--radio);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  padding: 10px 10px 6px;
+}
+.registro-cabeza {
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  padding: 2px 6px 8px;
+}
+.registro-cabeza h2 { margin: 0 auto 0 0; font-size: 17px; display: flex; align-items: baseline; gap: 10px; }
+#regEstado { font: 500 14px var(--mono); color: var(--tenue); }
+#regEstado.rec { color: #ff8f84; }
+.metricas { display: flex; gap: 10px; flex-wrap: wrap; }
+.metrica {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 6px 12px; border-radius: 10px;
+  background: var(--superficie-2); border: 1px solid var(--borde);
+}
+.metrica .valor { font: 600 22px var(--mono); font-variant-numeric: tabular-nums; color: var(--ambar); }
+.metrica .etiqueta { color: var(--tenue); font-size: 14px; }
+.metrica small { font-size: 13px; opacity: 0.8; }
+
+/* ── grabar / evento ── */
+button.grabar { display: inline-flex; align-items: center; gap: 8px; }
+.rec-punto { width: 11px; height: 11px; border-radius: 50%; background: var(--rojo); }
+button.grabar.grabando { background: #4a1612; border-color: var(--rojo); color: #ffd2cc; font-variant-numeric: tabular-nums; }
+button.grabar.grabando .rec-punto { animation: pulso 1s ease-in-out infinite; box-shadow: 0 0 10px var(--rojo); }
+button.grabar.confirmar { background: #3a2a0c; border-color: var(--ambar); color: var(--ambar); }
+
+.bloqueo {
+  margin: 0; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid rgba(255, 107, 94, 0.45); background: rgba(255, 107, 94, 0.08);
+  color: #ffc9c2; font-size: 14px;
+}
+.control input:disabled, .control select:disabled { opacity: 0.45; cursor: not-allowed; }
+.titulo-control { font-weight: 600; }
+.exportar { gap: 8px; }
+
+.l-espiga { border-color: var(--ambar) !important; }
+.l-evento { border-top-style: dashed !important; border-color: var(--violeta) !important; }
+
+.dlg-evento {
+  position: fixed; left: 50%; top: 92px; transform: translateX(-50%);
+  width: min(520px, calc(100vw - 40px));
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 16px 18px; border-radius: var(--radio);
+  background: #17121f; border: 1px solid var(--violeta);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  z-index: 10;
+}
+.dlg-evento[hidden] { display: none; }
+.dlg-evento label { font-weight: 600; color: #ddd2ff; }
+#dlgEventoHora { font: 500 14px var(--mono); color: var(--tenue); margin-left: 6px; }
+.dlg-evento input {
+  padding: 10px 12px; border-radius: 10px; font-size: 17px;
+  border: 1px solid rgba(180, 156, 255, 0.5); background: #0f0b16;
+}
+.dlg-evento small { color: var(--tenue); font-size: 14px; }
+
 @media (max-width: 1100px) {
+  .graficos .lienzo { flex: none; height: 55vh; }
+  .registro { flex: none; height: 45vh; }
   body { overflow: auto; height: auto; min-height: 100%; }
   .lecturas { grid-template-columns: repeat(3, 1fr); }
   .escenario { grid-template-columns: 1fr; flex: none; }
-  .lienzo { height: 60vh; }
 }
 
 @media (prefers-reduced-motion: reduce) {
