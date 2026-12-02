@@ -69,7 +69,9 @@ export function crearGrafico(canvas, obtenerParams) {
     const p = obtenerParams();
     const escala = ESCALAS[p.escala];
     const medio = Math.floor(escala.length / 2);
-    const sens = p.sensibilidad;
+    // con sensibilidad automática las bandas usan la sensibilidad y el centro que eligió el procesador
+    const sens = p.autoSens && p.sensEfectiva ? p.sensEfectiva : p.sensibilidad;
+    const c0 = p.autoSens && p.centro ? p.centro : 0;
 
     const m = { l: 104, r: 84, t: 16, b: 40 };
     const pw = Math.max(10, W - m.l - m.r);
@@ -102,8 +104,8 @@ export function crearGrafico(canvas, obtenerParams) {
     g.save();
     g.beginPath(); g.rect(m.l, m.t, pw, ph); g.clip();
     for (let k = -medio; k <= medio; k++) {
-      const arriba = k === medio ? m.t - 1 : y((k + 0.5) * sens);
-      const abajo = k === -medio ? m.t + ph + 1 : y((k - 0.5) * sens);
+      const arriba = k === medio ? m.t - 1 : y(c0 + (k + 0.5) * sens);
+      const abajo = k === -medio ? m.t + ph + 1 : y(c0 + (k - 0.5) * sens);
       if (abajo < m.t || arriba > m.t + ph) continue;
       g.fillStyle = actual && actual.paso === k ? C.bandaActual : (k % 2 === 0 ? C.bandaB : C.bandaA);
       g.fillRect(m.l, arriba, pw, abajo - arriba);
@@ -111,7 +113,7 @@ export function crearGrafico(canvas, obtenerParams) {
     g.strokeStyle = C.borde;
     g.lineWidth = 1;
     for (let k = -medio; k < medio; k++) {
-      const yy = y((k + 0.5) * sens);
+      const yy = y(c0 + (k + 0.5) * sens);
       if (yy < m.t || yy > m.t + ph) continue;
       g.beginPath(); g.moveTo(m.l, yy); g.lineTo(m.l + pw, yy); g.stroke();
     }
@@ -124,8 +126,8 @@ export function crearGrafico(canvas, obtenerParams) {
       g.textBaseline = 'middle';
       for (let k = -medio; k <= medio; k++) {
         // las bandas extremas se extienden hasta el borde del gráfico
-        const arriba = Math.max(m.t, k === medio ? m.t : y((k + 0.5) * sens));
-        const abajo = Math.min(m.t + ph, k === -medio ? m.t + ph : y((k - 0.5) * sens));
+        const arriba = Math.max(m.t, k === medio ? m.t : y(c0 + (k + 0.5) * sens));
+        const abajo = Math.min(m.t + ph, k === -medio ? m.t + ph : y(c0 + (k - 0.5) * sens));
         if (abajo - arriba < 16) continue;            // parte visible demasiado chica
         const yy = (arriba + abajo) / 2;
         const activa = actual && actual.paso === k;

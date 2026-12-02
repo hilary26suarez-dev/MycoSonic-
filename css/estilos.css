@@ -193,6 +193,8 @@ button.ancho { width: 100%; }
 .control label { display: flex; justify-content: space-between; font-weight: 600; }
 .control output { font-family: var(--mono); color: var(--micelio); font-variant-numeric: tabular-nums; }
 .control small { color: var(--tenue); font-size: 14px; line-height: 1.35; }
+.control label.casilla { justify-content: flex-start; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; }
+.control label.casilla input { width: 18px; height: 18px; accent-color: var(--micelio); }
 .fila { display: flex; gap: 8px; }
 
 input[type="range"] { width: 100%; accent-color: var(--micelio); height: 22px; }

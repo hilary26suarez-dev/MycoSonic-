@@ -71,6 +71,17 @@ Los dos CSV empiezan con un encabezado de sesión en líneas `#`: inicio, fin, f
 
 Si empezás una grabación nueva sin haber exportado el CSV de muestras de la anterior, el botón pide un segundo click para confirmar.
 
+## Sonido: interpretación estética
+
+El sonido es una interpretación estética de la señal. Ninguna de estas opciones cambia el crudo, el delta, las espigas ni las figuras.
+
+- **Sonido → Armonioso** (predeterminado): cada nota suena con su quinta, con un timbre más suave y una cola más larga, sobre una **nota grave de fondo** (la tónica de la escala, una octava abajo) que suena mientras llegan datos. **Clásico** vuelve a una sola nota.
+- **Sensibilidad automática** (predeterminada): cada segundo mira cuánto varió el delta en los últimos 2 minutos y ajusta la sensibilidad para que esa variación (percentil 90) recorra las notas hasta la banda ±4, centrada en la mediana del delta. El gráfico la sigue solo. Mientras está activa, el control de sensibilidad manual queda desactivado. Se bloquea al grabar y el encabezado del CSV dice `sensibilidad: automatica`; en ese caso las columnas `banda` y `nota` del CSV reflejan el sonido, no una unidad física.
+
+## Montaje alternativo: fuente en D32
+
+Si el pin 3V3 da problemas de contacto, `firmware/mycosonic_sensor_D32/` deja el pin **D32** en alto (3.3 V) para alimentar al electrodo A. Lo demás no cambia: D34 lee y la resistencia de 1 MΩ va a GND. El 2 de diciembre de 2026 la placa quedó con este firmware.
+
 ## Decisiones que se apartan del PDF o lo completan
 
 1. **Histéresis (20 % de banda):** la nota solo cambia si la señal cruza el borde con margen. Así el ruido no la hace tartamudear sobre una raya.

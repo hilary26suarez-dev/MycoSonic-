@@ -14,6 +14,7 @@ const params = {
   alfa: 0.002,
   sensibilidad: 25,
   escala: 'pentatonica',
+  autoSens: true,          // sensibilidad automática (solo estética: cambia qué nota suena)
   zoom: 25 * 5.5,          // media altura del gráfico, en unidades ADC
 };
 
@@ -34,6 +35,7 @@ const ui = {
   vNota: $('vNota'), vNotaDetalle: $('vNotaDetalle'), vSps: $('vSps'),
   sSens: $('sSens'), oSens: $('oSens'), sN: $('sN'), oN: $('oN'),
   sAlfa: $('sAlfa'), oAlfa: $('oAlfa'), selEscala: $('selEscala'),
+  selSonido: $('selSonido'), chkAuto: $('chkAuto'),
   sVol: $('sVol'), oVol: $('oVol'), sZoom: $('sZoom'), oZoom: $('oZoom'),
   regEstado: $('regEstado'), mTasa: $('mTasa'), mAmp: $('mAmp'), mInt: $('mInt'), mTotal: $('mTotal'),
   dlgEvento: $('dlgEvento'), inEvento: $('inEvento'), dlgEventoHora: $('dlgEventoHora'),
@@ -174,6 +176,13 @@ function setEstado(e, detalle) {
   else grafico.setMensaje('');
 
   if (e === 'conectado' || e === 'simulacion') pedirWakeLock();
+  actualizarDron();
+}
+
+// nota grave de fondo: la tónica de la escala una octava abajo, solo mientras llegan datos
+function actualizarDron() {
+  const sonando = estado === 'conectado' || estado === 'simulacion';
+  audio.setDron(sonando ? ESCALAS[params.escala][0] - 12 : null);
 }
 
 let reconectando = false;
@@ -284,7 +293,8 @@ function alternarGrabacion() {
     inicio: new Date(),
     fin: null,
     t0: null,
-    params: { N: params.N, alfa: params.alfa, sensibilidad: params.sensibilidad, escala: params.escala },
+    params: { N: params.N, alfa: params.alfa, sensibilidad: params.sensibilidad, escala: params.escala,
+      autoSens: params.autoSens, sonido: audio.modo() },
     filas: [],
     eventos: [],
     exportado: false,
@@ -306,7 +316,8 @@ function detenerGrabacion() {
 }
 
 function bloquearParametros(b) {
-  for (const el of [ui.sSens, ui.sN, ui.sAlfa, ui.selEscala]) el.disabled = b;
+  for (const el of [ui.sN, ui.sAlfa, ui.selEscala, ui.chkAuto]) el.disabled = b;
+  ui.sSens.disabled = b || params.autoSens;
   ui.avisoBloqueo.hidden = !b;
 }
 
@@ -396,7 +407,14 @@ ui.sAlfa.addEventListener('input', () => {
   params.alfa = logDeSlider(+ui.sAlfa.value, ALFA_MIN, ALFA_MAX);
   ui.oAlfa.textContent = formatoAlfa(params.alfa);
 });
-ui.selEscala.addEventListener('change', () => { params.escala = ui.selEscala.value; });
+ui.selEscala.addEventListener('change', () => { params.escala = ui.selEscala.value; actualizarDron(); });
+ui.selSonido.addEventListener('change', () => { audio.setModo(ui.selSonido.value); });
+ui.chkAuto.addEventListener('change', () => {
+  params.autoSens = ui.chkAuto.checked;
+  ui.sSens.disabled = params.autoSens || !!(grab && grab.activa);
+  if (!params.autoSens) ui.oSens.textContent = params.sensibilidad;
+});
+ui.sSens.disabled = params.autoSens;
 ui.sVol.addEventListener('input', () => {
   audio.setVolumen(+ui.sVol.value);
   ui.oVol.textContent = `${Math.round(ui.sVol.value * 100)} %`;
@@ -408,7 +426,10 @@ ui.sZoom.addEventListener('input', () => {
 
 function ajustarZoom() {
   const medio = Math.floor(ESCALAS[params.escala].length / 2);
-  params.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, params.sensibilidad * (medio + 0.5)));
+  const auto = params.autoSens && params.sensEfectiva;
+  const sens = auto ? params.sensEfectiva : params.sensibilidad;
+  const centro = auto ? Math.abs(params.centro || 0) : 0;
+  params.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, centro + sens * (medio + 0.5)));
   ui.sZoom.value = sliderDeLog(params.zoom, ZOOM_MIN, ZOOM_MAX);
   ui.oZoom.textContent = `±${Math.round(params.zoom)}`;
 }
@@ -444,7 +465,8 @@ function encabezadoSesion() {
     `# inicio: ${grab.inicio.toISOString()}`,
     `# fin: ${grab.fin ? grab.fin.toISOString() : 'en curso al exportar'}`,
     `# fuente: ${grab.fuente === 'simulacion' ? 'simulacion (datos falsos, no experimentales)' : 'serial (ESP32)'}`,
-    `# sensibilidad: ${p.sensibilidad}`,
+    `# sensibilidad: ${p.autoSens ? 'automatica (solo sonido; no afecta delta ni espigas)' : p.sensibilidad}`,
+    `# sonido: ${p.sonido}`,
     `# suavizado_N: ${p.N}`,
     `# alfa: ${p.alfa.toPrecision(4)}`,
     `# escala: ${p.escala}`,
@@ -579,6 +601,7 @@ function actualizarMetricas() {
 
 const signo = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±');
 
+let ultimoAuto = 0;
 function actualizarLecturas() {
   const ahora = performance.now();
   while (tiempos.length && ahora - tiempos[0] > 1000) tiempos.shift();
@@ -597,6 +620,11 @@ function actualizarLecturas() {
   } else {
     ui.vCrudo.textContent = ui.vBase.textContent = ui.vDelta.textContent = ui.vNota.textContent = '—';
     ui.vNotaDetalle.textContent = ' ';
+  }
+  if (params.autoSens && params.sensEfectiva && ahora - ultimoAuto > 1000) {
+    ultimoAuto = ahora;
+    ui.oSens.textContent = `auto · ${params.sensEfectiva.toFixed(1)}`;
+    ajustarZoom();                       // el gráfico sigue a la sensibilidad automática
   }
   if (grab && grab.activa) {
     const t = `Detener ${mmss(duracionGrabacion())}`;

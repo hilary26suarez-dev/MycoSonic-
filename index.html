@@ -114,6 +114,19 @@
       </div>
 
       <div class="control">
+        <label for="selSonido">Sonido</label>
+        <select id="selSonido">
+          <option value="armonioso" selected>Armonioso (acorde + nota de fondo)</option>
+          <option value="clasico">Clásico (una nota)</option>
+        </select>
+        <label class="casilla" for="chkAuto">
+          <input id="chkAuto" type="checkbox" checked>
+          Sensibilidad automática
+        </label>
+        <small>Solo cambia el sonido. La señal, el delta y las espigas no cambian.</small>
+      </div>
+
+      <div class="control">
         <label for="sVol">Volumen <output id="oVol">35 %</output></label>
         <input id="sVol" type="range" min="0" max="1" step="0.01" value="0.35">
       </div>

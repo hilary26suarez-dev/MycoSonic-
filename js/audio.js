@@ -27,6 +27,10 @@ export function crearAudio() {
   let voces = 0;
   let volumen = 0.35;
   let silenciado = false;
+  // 'armonioso': acorde (nota + quinta), timbre suave y nota grave de fondo · 'clasico': una nota
+  let modo = 'armonioso';
+  let dron = null;          // { oscs, gan, midi }
+  let dronQuerido = null;   // midi del dron que debería sonar, o null
 
   function construir() {
     ctx = new AudioContext();
@@ -53,7 +57,7 @@ export function crearAudio() {
   /** Llamar sincrónicamente dentro del click (antes de cualquier await). */
   function iniciar() {
     if (!ctx) construir();
-    return ctx.resume();
+    return ctx.resume().then(() => actualizarDron());
   }
 
   function tocarNota(midi) {
@@ -62,44 +66,96 @@ export function crearAudio() {
 
     const t = ctx.currentTime;
     const f = hz(midi);
+    const suave = modo === 'armonioso';
+    const ataque = suave ? 0.6 : ATAQUE;
+    const liberacion = suave ? 3.0 : LIBERACION;
 
-    const oscA = ctx.createOscillator();
-    const oscB = ctx.createOscillator();
-    oscA.type = oscB.type = 'triangle';
-    oscA.frequency.value = f;
-    oscB.frequency.value = f;
-    oscB.detune.value = 7;
+    // clásico: dos triangulares desafinadas · armonioso: senoidal + triangular y la quinta encima
+    const oscs = [];
+    const nuevo = (tipo, frec, detune, ganancia) => {
+      const o = ctx.createOscillator();
+      o.type = tipo; o.frequency.value = frec; o.detune.value = detune;
+      const gg = ctx.createGain(); gg.gain.value = ganancia;
+      o.connect(gg); oscs.push([o, gg]);
+    };
+    if (suave) {
+      nuevo('sine', f, 0, 1);
+      nuevo('triangle', f, 5, 0.35);
+      nuevo('sine', f * 1.5, -3, 0.45);   // quinta justa
+    } else {
+      nuevo('triangle', f, 0, 1);
+      nuevo('triangle', f, 7, 1);
+    }
 
     const env = ctx.createGain();
     const filtro = ctx.createBiquadFilter();
     filtro.type = 'lowpass';
-    filtro.frequency.value = 2000;
+    filtro.frequency.value = suave ? 1300 : 2000;
 
-    oscA.connect(env); oscB.connect(env);
+    for (const [, gg] of oscs) gg.connect(env);
     env.connect(filtro);
     filtro.connect(master);               // seco
     filtro.connect(reverb);               // húmedo
 
-    // envolvente ADSR
+    // envolvente ADSR (el pico baja un poco en armonioso porque suenan más osciladores)
+    const pico = suave ? 0.17 : 0.25;
     env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(0.25, t + ATAQUE);
-    env.gain.linearRampToValueAtTime(0.18, t + ATAQUE + DECAIMIENTO);
-    env.gain.setTargetAtTime(0, t + SOSTENIDO, LIBERACION / 3);
+    env.gain.linearRampToValueAtTime(pico, t + ataque);
+    env.gain.linearRampToValueAtTime(pico * 0.72, t + ataque + DECAIMIENTO);
+    env.gain.setTargetAtTime(0, t + SOSTENIDO, liberacion / 3);
 
-    oscA.start(t); oscB.start(t);
-    // Se detiene un poco después de LIBERACION para que la cola exponencial
+    // Se detiene un poco después de la liberación para que la cola exponencial
     // llegue prácticamente a cero y no haya chasquido al cortar.
-    const fin = t + SOSTENIDO + LIBERACION * 1.6;
-    oscA.stop(fin); oscB.stop(fin);
+    const fin = t + SOSTENIDO + liberacion * 1.6;
+    for (const [o] of oscs) { o.start(t); o.stop(fin); }
     voces++;
 
     // Desconectar los nodos terminados: sin esto el audio se degrada en 20 minutos.
-    oscA.onended = () => {
-      oscA.disconnect(); oscB.disconnect();
+    oscs[0][0].onended = () => {
+      for (const [o, gg] of oscs) { o.disconnect(); gg.disconnect(); }
       env.disconnect(); filtro.disconnect();
       voces--;
     };
   }
+
+  // ── nota grave de fondo (dron): suena continua mientras llegan datos en modo armonioso ──
+  function apagarDron() {
+    if (!dron) return;
+    const d = dron; dron = null;
+    const t = ctx.currentTime;
+    d.gan.gain.cancelScheduledValues(t);
+    d.gan.gain.setTargetAtTime(0, t, 0.6);
+    setTimeout(() => { for (const o of d.oscs) { o.stop(); o.disconnect(); } d.gan.disconnect(); }, 4000);
+  }
+
+  function actualizarDron() {
+    if (!ctx || ctx.state !== 'running') return;
+    const midi = modo === 'armonioso' ? dronQuerido : null;
+    if (dron && dron.midi === midi) return;
+    apagarDron();
+    if (midi === null) return;
+    const t = ctx.currentTime;
+    const gan = ctx.createGain();
+    gan.gain.setValueAtTime(0, t);
+    gan.gain.setTargetAtTime(0.07, t, 1.5);     // entra despacio
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'lowpass'; filtro.frequency.value = 600;
+    const oscs = [];
+    for (const [m, det] of [[midi, -4], [midi, 4], [midi + 7, 0]]) {
+      const o = ctx.createOscillator();
+      o.type = 'sine'; o.frequency.value = hz(m); o.detune.value = det;
+      o.connect(filtro); o.start(t); oscs.push(o);
+    }
+    filtro.connect(gan);
+    gan.connect(master); gan.connect(reverb);
+    oscs.push({ stop() {}, disconnect() { filtro.disconnect(); } });
+    dron = { oscs, gan, midi };
+  }
+
+  /** midi = nota grave a sostener, o null para apagarla. */
+  function setDron(midi) { dronQuerido = midi; actualizarDron(); }
+
+  function setModo(m) { modo = m; actualizarDron(); }
 
   function setVolumen(v) {
     volumen = v;
@@ -114,6 +170,9 @@ export function crearAudio() {
   return {
     iniciar,
     tocarNota,
+    setDron,
+    setModo,
+    modo: () => modo,
     setVolumen,
     setSilencio,
     silenciado: () => silenciado,
